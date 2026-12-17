@@ -1,0 +1,57 @@
+name: Build Zirtech Scanner for Windows
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - master
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    name: Build Windows companion app
+    runs-on: windows-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.2'
+          channel: stable
+          cache: true
+
+      - name: Locate and run Windows build script
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $candidates = @(
+            (Join-Path $env:GITHUB_WORKSPACE 'build_windows.ps1'),
+            (Join-Path $env:GITHUB_WORKSPACE 'Zirtech_Scanner_v3.18\build_windows.ps1')
+          )
+          $scriptPath = $candidates | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+
+          if (-not $scriptPath) {
+            Write-Host 'Repository files:'
+            Get-ChildItem -LiteralPath $env:GITHUB_WORKSPACE -Force
+            throw 'build_windows.ps1 was not found in the repository root or Zirtech_Scanner_v3.18 subfolder.'
+          }
+
+          Write-Host "Using build script: $scriptPath"
+          & $scriptPath
+
+      - name: Upload Windows ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: Zirtech-Scanner-Windows-v3.18
+          path: |
+            dist/Zirtech_Scanner_Windows_v3.18.zip
+            Zirtech_Scanner_v3.18/dist/Zirtech_Scanner_Windows_v3.18.zip
+          if-no-files-found: error
+          retention-days: 30
